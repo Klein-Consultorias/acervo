@@ -624,7 +624,7 @@ function ypRank(idx,code,rarity,lang){
     const r=pref.indexOf(x.reg);
     if(r<0)return null;
     return[(want&&x.rar===want?100:0)+(pref.length-r)*10+(x.extra?0:5)+(x.ed==="1E"?2:(x.ed==="UE"||x.ed==="LE"?1:0)),x.file];
-  }).filter(Boolean).sort(function(a,b){return b[0]-a[0];}).slice(0,3).map(function(x){return x[1];});
+  }).filter(Boolean).sort(function(a,b){return b[0]-a[0];}).slice(0,6).map(function(x){return x[1];});
 }
 /* Endereço da imagem original de cada arquivo; a galeria também lista arquivos que ainda não existem. */
 async function ypUrls(files){
@@ -651,7 +651,7 @@ function ypScan(card,items){
   const p=(async function(){
     const idx=await ypIndex(card.nameEn);
     pend.forEach(function(x){x.cand=ypRank(idx,x.code,x.rar,card.lang);});
-    for(let round=0;round<3;round++){
+    for(let round=0;round<6;round++){
       const need=pend.filter(function(x){return!x.scan&&x.cand.length>round;});
       if(!need.length)break;
       await ypUrls(need.map(function(x){return x.cand[round];}));
