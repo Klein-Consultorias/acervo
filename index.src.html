@@ -257,6 +257,7 @@ const rid=function(){return"c"+Date.now().toString(36)+Math.random().toString(36
 const qtyOf=function(c){return Math.max(1,parseInt(c.qty,10)||1);};
 const https=function(u){return typeof u==="string"&&u.indexOf("https://")===0?u:null;};
 const wait=function(ms){return new Promise(function(r){setTimeout(r,ms);});};
+const plain=function(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();};
 const cfgFrom=function(d){d=d||{};return{fx:Object.assign({USD:null,EUR:null,JPY:null},d.fx||{}),fxDate:typeof d.fxDate==="string"?d.fxDate:null,fxSrc:typeof d.fxSrc==="string"?d.fxSrc.slice(0,60):null,fxTried:d.fxTried||null,priced:d.priced||null};};
 
 const cards=new Map(),days=new Map();
@@ -335,14 +336,12 @@ async function searchPokemon(name,num,lang){
   const L=TL[lang]||"en";
   const got=await Promise.all([J("https://api.tcgdex.net/v2/"+L+"/cards?name="+encodeURIComponent(name)),pokeSets(L)]);
   const n=num?parseInt(String(num).split("/")[0],10):NaN,sets=got[1];
-  const all=(got[0]||[]).filter(function(b){return isNaN(n)||parseInt(b.localId,10)===n;});
-  const list=all.slice(0,60).map(function(b){
+  const list=(got[0]||[]).filter(function(b){return isNaN(n)||parseInt(b.localId,10)===n;}).map(function(b){
     const sid=b.id.slice(0,b.id.lastIndexOf("-")),s=sets[sid]||{};
     return{name:b.name,sub:(s.n||sid)+" · "+b.localId+(s.c?"/"+s.c:""),img:https(b.image?b.image+"/low.webp":null),game:"pokemon",
       lazy:L==="en"?null:async function(){const e=await J("https://api.tcgdex.net/v2/en/cards/"+encodeURIComponent(b.id));return https(e&&e.image?e.image+"/low.webp":null);},
       pick:async function(){createFrom(await pokeData(b.id,lang),"pokemon",lang,{src:"tcgdex",id:b.id});}};
   });
-  list.total=all.length;
   return list;
 }
 const ygoCode=function(code,lang){return lang==="pt"?String(code||"").replace("-EN","-PT"):String(code||"");};
@@ -393,11 +392,11 @@ async function searchMagic(name,lang){
   let j;
   try{j=await J("https://api.scryfall.com/cards/search?q="+encodeURIComponent(name+" lang:"+(TL[lang]||"en"))+"&unique=prints&order=released");}
   catch(e){if(e.status===404)return[];throw e;}
-  const list=(j.data||[]).slice(0,60).map(function(c){
+  const list=(j.data||[]).map(function(c){
     const d=magicData(c);
     return{name:d.name,sub:(d.set||"")+" · "+(d.num||""),img:d.img,game:"magic",pick:async function(){createFrom(await magicPriced(c),"magic",lang,{src:"scry",id:c.id});}};
   });
-  list.total=j.total_cards||list.length;
+  list.total=j.total_cards;
   return list;
 }
 async function refreshOne(id){
@@ -432,15 +431,26 @@ async function refreshAll(){
   save();renderAll();touchDay();
   if(!ok)$("prInfo").textContent="Não consegui atualizar os preços agora. Os valores anteriores continuam valendo.";
 }
+async function sgsLast(series){
+  const base="https://api.bcb.gov.br/dados/serie/bcdata.sgs."+series+"/dados",t=today();
+  const urls=[base+"/ultimos/5?formato=json",base+"?formato=json&dataInicial="+dBRy(addDays(t,-12))+"&dataFinal="+dBRy(t)];
+  for(const u of urls){
+    try{
+      const j=await J(u);
+      if(Array.isArray(j)&&j.length){
+        const e=j[j.length-1],p=String(e.data).split("/"),v=parseFloat(e.valor);
+        if(v>0&&p.length===3)return{v:v,d:p[2]+"-"+p[1]+"-"+p[0]};
+      }
+    }catch(e){}
+  }
+  return null;
+}
 async function fetchFx(){
   const S={USD:[10813,3,10],EUR:[21619,3,12],JPY:[21621,0.01,0.1]},fx=Object.assign({},cfg.fx);
   let date=null,ok=0;
   for(const cur in S){
-    try{
-      const j=await J("https://api.bcb.gov.br/dados/serie/bcdata.sgs."+S[cur][0]+"/dados/ultimos/1?formato=json");
-      const v=parseFloat(j[0].valor),p=String(j[0].data).split("/");
-      if(v>=S[cur][1]&&v<=S[cur][2]){fx[cur]=v;ok++;const d=p[2]+"-"+p[1]+"-"+p[0];if(!date||d>date)date=d;}
-    }catch(e){}
+    const r=await sgsLast(S[cur][0]);
+    if(r&&r.v>=S[cur][1]&&r.v<=S[cur][2]){fx[cur]=r.v;ok++;if(!date||r.d>date)date=r.d;}
   }
   cfg.fxTried=today();
   if(ok){cfg.fx=fx;if(date)cfg.fxDate=date;cfg.fxSrc="PTAX do Banco Central";}
@@ -526,11 +536,21 @@ function drawChart(box,pts,H){
 function ph(c){
   return h("span",{class:"ph g-"+(GAMES[c.game]?c.game:"outro")},h("b",{text:(c.name||"?").trim().charAt(0).toUpperCase()}),h("small",{text:"sem imagem"}));
 }
+const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io"];
 function art(c,src,alt){
   const box=h("span",{class:"art"}),u=https(src);
   if(u){
-    const im=h("img",{src:u,alt:alt||"",loading:"lazy",decoding:"async"});
-    im.addEventListener("error",function(){im.replaceWith(ph(c));});
+    let host="";
+    try{host=new URL(u).hostname;}catch(e){}
+    const im=h("img",{alt:alt||"",loading:"lazy",decoding:"async",crossorigin:IMG_OPEN.indexOf(host)>-1?"anonymous":null});
+    let again=false;
+    im.addEventListener("error",function(){
+      if(again){im.replaceWith(ph(c));return;}
+      again=true;
+      const redo=function(){setTimeout(function(){im.removeAttribute("src");im.src=u;},700);};
+      try{caches.open(IMG_CACHE).then(function(k){return k.delete(u);}).then(redo,redo);}catch(e){redo();}
+    });
+    im.src=u;
     box.append(im);
   }else box.append(ph(c));
   return box;
@@ -843,11 +863,13 @@ async function doSearch(ev){
   addMsg("Buscando…");$("aRes").textContent="";
   const g=add.game,l=add.lang;
   try{
-    const list=g==="pokemon"?await searchPokemon(add.q,add.n,l):(g==="yugioh"?await searchYgo(add.q,l):await searchMagic(add.q,l));
+    const all=g==="pokemon"?await searchPokemon(add.q,add.n,l):(g==="yugioh"?await searchYgo(add.q,l):await searchMagic(add.q,l));
     if(sheetKind!=="add"||add.game!==g||add.lang!==l)return;
-    if(!list.length){addMsg("Nada encontrado. Confira o nome na língua escolhida ou cadastre à mão.");return;}
-    addMsg(list.total>list.length
-      ?"Mostrando "+list.length+" de "+list.total+". "+(g==="pokemon"?"Informe o número da carta para filtrar.":"Escreva mais do nome para filtrar.")
+    if(!all.length){addMsg("Nada encontrado. Confira o nome na língua escolhida ou cadastre à mão.");return;}
+    const qn=plain(add.q),rank=function(r){const n=plain(r.name);return n===qn?0:(n.indexOf(qn)===0?1:2);};
+    const total=Math.max(all.total||0,all.length),list=all.map(function(r,i){return[rank(r),i,r];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];}).slice(0,60).map(function(x){return x[2];});
+    addMsg(total>list.length
+      ?"Mostrando "+list.length+" de "+total+". "+(g==="pokemon"?"Informe o número da carta para filtrar.":"Escreva mais do nome para filtrar.")
       :list.length+(list.length===1?" resultado.":" resultados.")+" Toque na carta certa.");
     showResults(list);
   }catch(e){addMsg("A busca falhou agora. Confira a conexão e tente de novo.");}
@@ -977,7 +999,7 @@ renderAll();
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),alone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
 $("install").hidden=!(ios&&!alone);
 (async function(){
-  if(cfg.fxTried!==today()||!(cfg.fx.USD>0))await fetchFx();
+  if(cfg.fxTried!==today()||!(cfg.fx.USD>0&&cfg.fx.EUR>0&&cfg.fx.JPY>0))await fetchFx();
   if(cfg.priced!==today())await refreshAll();
   touchDay();
 })();

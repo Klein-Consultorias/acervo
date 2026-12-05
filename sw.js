@@ -1,5 +1,5 @@
 /* Acervo: guarda o app para abrir sem rede e as imagens das cartas depois da primeira vez. */
-const SHELL="acervo-shell-v1",IMG="acervo-img-v1";
+const SHELL="acervo-shell-v2",IMG="acervo-img-v2";
 const IMG_HOSTS=["images.ygoprodeck.com","assets.tcgdex.net","cards.scryfall.io"];
 const FILES=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",function(e){
@@ -17,9 +17,10 @@ self.addEventListener("fetch",function(e){
   if(IMG_HOSTS.indexOf(u.hostname)>-1){
     e.respondWith(caches.open(IMG).then(function(c){
       return c.match(r).then(function(hit){
-        if(hit)return hit;
+        if(hit&&!(hit.type==="opaque"&&r.mode==="cors"))return hit;
         return fetch(r).then(function(res){
-          if(res&&(res.ok||res.type==="opaque"))c.put(r,res.clone());
+          /* Só guarda resposta boa. Resposta que não dá para conferir só é aceita do site que não permite conferência. */
+          if(res&&(res.ok||(res.type==="opaque"&&u.hostname==="images.ygoprodeck.com")))c.put(r,res.clone());
           return res;
         });
       });
