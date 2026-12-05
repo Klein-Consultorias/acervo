@@ -74,9 +74,11 @@ button{cursor:pointer}
 .tbl td:last-child,.tbl th:last-child{text-align:right}
 </style>
 <header class="hero">
-  <h1 class="lbl">Valor da coleção</h1>
+  <nav class="crumbs" id="crumbs" aria-label="Pasta atual" hidden></nav>
+  <div class="htop"><h1 class="lbl" id="heroTitle">Valor da coleção</h1><button type="button" class="link" id="folderOpts" hidden>Opções da pasta</button></div>
   <p class="total num" id="total">R$ —</p>
   <p class="delta num" id="delta">Abrindo sua coleção…</p>
+  <p class="profit num" id="profit"></p>
   <div class="chart" id="chart" role="img" aria-label="Valor da coleção ao longo do tempo"></div>
   <div class="ranges" id="ranges" role="group" aria-label="Período do gráfico">
     <button type="button" class="rg" id="rg-7" data-n="7" aria-pressed="false">7D</button>
@@ -125,8 +127,69 @@ button{cursor:pointer}
 .empty{display:flex;flex-direction:column;gap:12px;align-items:flex-start;background:var(--surface);border-radius:14px;padding:18px 16px;margin-top:14px}
 .empty[hidden]{display:none}
 </style>
+<style>
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px;color:var(--muted);margin-bottom:4px}
+.crumbs button{background:none;border:0;padding:6px 0;color:var(--accent);font-size:14px}
+.crumbs .sep{color:var(--chipink)}
+.htop{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.htop .link{font-size:14px;flex:none;padding:4px 0}
+.hero .lbl.in{color:var(--text);font-size:22px;font-weight:700;overflow-wrap:anywhere}
+.profit{font-size:14px;color:var(--muted)}
+.profit:empty{display:none}
+.bar .link{font-size:15px;padding:6px 0;flex:none}
+select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;color:var(--text)}
+.frows{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.frows:empty{display:none}
+.frow{appearance:none;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;text-align:left;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.frow .art{width:44px;margin:0;border-radius:5px}
+.frow .ph b{font-size:18px}
+.frow .ph small{display:none}
+.fic{width:44px;height:62px;border-radius:5px;background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--chipink)}
+.frow .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .meta{font-size:13px;color:var(--muted)}
+.frow .v{font-weight:600;white-space:nowrap}
+.frow .v::after{content:"›";color:var(--chipink);margin-left:8px}
+#catsSec .scroll{margin-top:10px}
+.cat{flex:none;border:0;border-radius:14px;background:var(--surface);padding:10px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:118px;max-width:230px}
+.cat .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .meta{font-size:12px;color:var(--muted);white-space:nowrap}
+.cat[aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+.cat[aria-pressed="true"] .meta{color:var(--ink)}
+.tools{display:flex;gap:8px;margin-top:12px}
+.tools[hidden]{display:none}
+.tools input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.tools select{flex:none;max-width:46%}
+.tile.pick .art{outline:3px solid var(--accent);outline-offset:-3px}
+.chk{position:absolute;right:8px;bottom:8px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.74);border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:var(--ink);font-size:15px;font-weight:700;line-height:1}
+.tile.pick .chk{background:var(--accent);border-color:var(--accent)}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface2);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px}
+.selbar span{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selbar .ghost,.selbar .primary{padding:10px 14px;border-radius:12px}
+.selbar .ghost{background:var(--surface)}
+.selbar .primary:disabled{opacity:.45}
+</style>
+<section id="foldersSec" aria-labelledby="foldersH" hidden>
+  <div class="bar"><h2 id="foldersH">Pastas</h2><button type="button" class="link" id="newFolder">Nova pasta</button></div>
+  <p class="hint" id="foldersHint"></p>
+  <ul class="frows" id="folderList"></ul>
+</section>
+
+<section id="catsSec" aria-labelledby="catsH" hidden>
+  <div class="bar"><h2 id="catsH">Categorias</h2>
+    <select id="dimSel" aria-label="Categorias por">
+      <option value="game">Por jogo</option><option value="set">Por coleção</option><option value="grade">Por graduação</option><option value="lang">Por língua</option>
+    </select></div>
+  <div class="scroll" id="catList" role="group" aria-label="Filtrar as cartas por categoria"></div>
+</section>
+
 <section aria-labelledby="cardsH">
-  <div class="bar"><h2 id="cardsH">Suas cartas <span class="num" id="count"></span></h2></div>
+  <div class="bar"><h2 id="cardsH">Suas cartas <span class="num" id="count"></span></h2><button type="button" class="link" id="selBtn" hidden>Selecionar</button></div>
+  <div class="tools" id="tools" hidden>
+    <input id="colQ" aria-label="Buscar na coleção" placeholder="Buscar na coleção" autocomplete="off" enterkeyhint="search">
+    <select id="sortSel" aria-label="Ordenar as cartas">
+      <option value="value">Maior valor</option><option value="gain">Maior alta</option><option value="loss">Maior queda</option><option value="name">Nome</option><option value="new">Mais recentes</option>
+    </select>
+  </div>
   <p class="state" id="state" role="status"></p>
   <div class="empty" id="empty" hidden>
     <p>Busque uma carta pelo nome. A imagem oficial e o preço entram sozinhos.</p>
@@ -156,6 +219,12 @@ button{cursor:pointer}
 
 </main>
 <button type="button" class="fab" id="addBtn" aria-label="Adicionar carta">+</button>
+<div class="selbar" id="selBar" hidden>
+  <span class="num" id="selN" role="status">Toque nas cartas</span>
+  <button type="button" class="ghost" id="selAll">Todas</button>
+  <button type="button" class="primary" id="selMove" disabled>Mover</button>
+  <button type="button" class="ghost" id="selDone">Concluir</button>
+</div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -243,6 +312,15 @@ button{cursor:pointer}
 .eds.three .meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eds.three .cur{left:6px;bottom:6px}
 .cur{position:absolute;left:8px;bottom:8px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:700;padding:4px 8px;border-radius:7px}
+.pickl{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.pickr{appearance:none;background:none;border:0;border-top:1px solid var(--line);padding:13px 0;text-align:left;font-size:16px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pickr.on{color:var(--accent);font-weight:600}
+.pickr:disabled{color:var(--chipink)}
+.pickr .meta{font-size:13px;color:var(--muted);font-weight:400}
+.ovrow{display:flex;gap:8px}
+.ovrow>*{flex:1}
+.ovin .field input{background:var(--surface2)}
+.ovin .danger{align-self:stretch}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center}
 .ovin{width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .ovin h3{font-size:20px;font-weight:700;line-height:1.2}
@@ -296,9 +374,12 @@ const qtyOf=function(c){return Math.max(1,parseInt(c.qty,10)||1);};
 const https=function(u){return typeof u==="string"&&u.indexOf("https://")===0?u:null;};
 const wait=function(ms){return new Promise(function(r){setTimeout(r,ms);});};
 const plain=function(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();};
-const cfgFrom=function(d){d=d||{};return{fx:Object.assign({USD:null,EUR:null,JPY:null},d.fx||{}),fxDate:typeof d.fxDate==="string"?d.fxDate:null,fxSrc:typeof d.fxSrc==="string"?d.fxSrc.slice(0,60):null,fxTried:d.fxTried||null,priced:d.priced||null};};
+const SORTS=["value","gain","loss","name","new"];
+const cfgFrom=function(d){d=d||{};return{ui:{dim:d.ui&&["game","set","grade","lang"].indexOf(d.ui.dim)>-1?d.ui.dim:"game",sort:d.ui&&SORTS.indexOf(d.ui.sort)>-1?d.ui.sort:"value"},fx:Object.assign({USD:null,EUR:null,JPY:null},d.fx||{}),fxDate:typeof d.fxDate==="string"?d.fxDate:null,fxSrc:typeof d.fxSrc==="string"?d.fxSrc.slice(0,60):null,fxTried:d.fxTried||null,priced:d.priced||null};};
 
-const cards=new Map(),days=new Map();
+const cards=new Map(),days=new Map(),folders=new Map();
+/* O que a tela inicial mostra: pasta aberta, categoria escolhida, busca, ordem e seleção. */
+const view={cur:null,dim:"game",cat:null,q:"",sort:"value",sel:null,shown:[]};
 let cfg=cfgFrom(null);
 let openId=null,sheetKind=null,range=0,dayT=null,rzT=null,refreshing=false;
 const add={game:"pokemon",lang:"pt",q:"",n:"",cards:null,total:0,card:null,prints:null,sers:[],fser:null,ftxt:"",asc:false,swap:null};
@@ -307,14 +388,60 @@ const LS="acervo-v1";
 /* --- guardar neste aparelho --- */
 function setState(t){$("state").textContent=t||"";}
 function save(){
-  try{localStorage.setItem(LS,JSON.stringify({cards:Array.from(cards),days:Array.from(days),cfg:cfg}));}
+  try{localStorage.setItem(LS,JSON.stringify({cards:Array.from(cards),days:Array.from(days),folders:Array.from(folders),cfg:cfg}));}
   catch(e){setState("Não consegui gravar neste aparelho. O armazenamento do navegador pode estar cheio ou bloqueado.");}
 }
 function load(){
   try{
     const d=JSON.parse(localStorage.getItem(LS)||"null");
-    if(d){(d.cards||[]).forEach(function(p){cards.set(p[0],p[1]);});(d.days||[]).forEach(function(p){days.set(p[0],p[1]);});cfg=cfgFrom(d.cfg);}
+    if(d){(d.cards||[]).forEach(function(p){cards.set(p[0],p[1]);});(d.days||[]).forEach(function(p){days.set(p[0],p[1]);});readFolders(d.folders);cfg=cfgFrom(d.cfg);}
   }catch(e){}
+}
+function readFolders(list){
+  folders.clear();
+  (Array.isArray(list)?list:[]).forEach(function(p){
+    if(Array.isArray(p)&&p[1]&&typeof p[1].name==="string")folders.set(String(p[0]),{name:p[1].name.slice(0,60),parent:p[1].parent?String(p[1].parent):null,ts:p[1].ts||0});
+  });
+}
+/* --- pastas: árvore livre; a carta fica em uma pasta ou fora de todas --- */
+const fPar=function(f){return f&&f.parent&&folders.has(f.parent)?f.parent:null;};
+const cFold=function(c){return c&&c.folder&&folders.has(c.folder)?c.folder:null;};
+function kidsOf(id){
+  return Array.from(folders).filter(function(p){return fPar(p[1])===id;}).sort(function(a,b){return String(a[1].name).localeCompare(String(b[1].name),"pt-BR",{numeric:true});});
+}
+function treeOf(id){
+  const out=new Set([id]);
+  let grew=true;
+  while(grew){grew=false;folders.forEach(function(f,k){const par=fPar(f);if(!out.has(k)&&par!==null&&out.has(par)){out.add(k);grew=true;}});}
+  return out;
+}
+function scopeIds(id){
+  if(id==null)return Array.from(cards.keys());
+  const t=treeOf(id);
+  return Array.from(cards.keys()).filter(function(k){return t.has(cFold(cards.get(k)));});
+}
+function pathOf(id){
+  const out=[];
+  let x=id,n=0;
+  while(x&&folders.has(x)&&n++<40){out.unshift(x);x=fPar(folders.get(x));}
+  return out;
+}
+function pathText(id){return["Cards"].concat(pathOf(id).map(function(k){return folders.get(k).name;})).join(" › ");}
+function newFolder(name,parent){
+  const id="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  folders.set(id,{name:String(name).slice(0,60),parent:parent&&folders.has(parent)?parent:null,ts:Date.now()});
+  save();
+  return id;
+}
+function statsOf(ids){
+  let n=0,v=0,top=null,tv=-1;
+  ids.forEach(function(id){
+    const c=cards.get(id),p=price(c,cfg.fx);
+    n+=qtyOf(c);
+    if(p.brl!=null){v+=p.brl*qtyOf(c);if(p.brl>tv){tv=p.brl;top=id;}}
+    else if(top==null)top=id;
+  });
+  return{n:n,value:v,top:top};
 }
 function persistCard(){save();touchDay();}
 function dropCard(id){cards.delete(id);save();touchDay();}
@@ -686,9 +813,9 @@ async function fetchFx(){
 
 /* --- gráfico --- */
 function daysArr(){return Array.from(days).sort(function(a,b){return a[0]<b[0]?-1:1;});}
-function holdings(){
-  const ids=Array.from(cards.keys()),qty={},live={};
-  cards.forEach(function(c,id){qty[id]=qtyOf(c);const p=price(c,cfg.fx);if(p.brl!=null)live[id]=p.brl;});
+function holdings(ids){
+  const qty={},live={};
+  ids.forEach(function(id){const c=cards.get(id),p=price(c,cfg.fx);qty[id]=qtyOf(c);if(p.brl!=null)live[id]=p.brl;});
   return{ids:ids,qty:qty,live:live};
 }
 function seriesOne(id){
@@ -810,14 +937,32 @@ function firstUnit(id){
   return null;
 }
 function renderHero(){
-  let total=0;
-  cards.forEach(function(c){const p=price(c,cfg.fx);if(p.brl!=null)total+=p.brl*qtyOf(c);});
-  $("total").textContent=brl(total);
-  const hd=holdings(),arr=daysArr(),t=today();
+  if(view.cur&&!folders.has(view.cur))view.cur=null;
+  const ids=scopeIds(view.cur),inF=view.cur!=null,ht=$("heroTitle"),cr=$("crumbs");
+  $("total").textContent=brl(statsOf(ids).value);
+  ht.textContent=inF?folders.get(view.cur).name:"Valor da coleção";ht.className=inF?"lbl in":"lbl";
+  $("folderOpts").hidden=!inF;
+  cr.hidden=!inF;cr.textContent="";
+  if(inF){
+    const path=pathOf(view.cur);
+    cr.append(h("button",{type:"button",id:"crumb-root",onclick:function(){goFolder(null);}},"Cards"));
+    path.forEach(function(k,i){
+      cr.append(h("span",{class:"sep","aria-hidden":"true",text:"›"}));
+      cr.append(i<path.length-1?h("button",{type:"button",id:"crumb-"+i,onclick:function(){goFolder(k);}},folders.get(k).name):h("span",{"aria-current":"page",text:folders.get(k).name}));
+    });
+  }
+  let paid=0,worth=0,withCost=0;
+  ids.forEach(function(id){const c=cards.get(id),p=price(c,cfg.fx);if(c.cost>0&&p.brl!=null){paid+=c.cost*qtyOf(c);worth+=p.brl*qtyOf(c);withCost++;}});
+  const pf=$("profit");
+  if(withCost){
+    const d=worth-paid;
+    pf.textContent="Pago "+brl(paid)+" · resultado "+(d>=0?"+":"−")+brl(Math.abs(d))+" ("+pct(d/paid)+")"+(withCost<ids.length?", em "+withCost+" de "+ids.length+" cartas com custo informado":"");
+  }else pf.textContent="";
+  const hd=holdings(ids),arr=daysArr(),t=today();
   const all=seriesFrom(arr,hd.ids,hd.qty,t,hd.live),pts=cut(all,range,t),few=all.length<2;
   $("chart").hidden=few;$("ranges").hidden=few;$("tblBox").hidden=few;
   const el=$("delta");el.className="delta num";
-  if(pts.length<2)el.textContent=cards.size?"O histórico começa hoje. A curva anda a cada atualização de preço.":"Nenhuma carta cadastrada ainda.";
+  if(pts.length<2)el.textContent=ids.length?"O histórico começa hoje. A curva anda a cada atualização de preço.":(inF?"Pasta vazia.":"Nenhuma carta cadastrada ainda.");
   else{
     const g=gainFrom(arr,hd.ids,hd.qty,t,hd.live,range?addDays(t,-range):null);
     el.textContent=(g.gain>=0?"▲ ":"▼ ")+brl(Math.abs(g.gain))+(g.base>0?" ("+pct(g.gain/g.base)+")":"")+" de valorização desde "+dBRy(pts[0].d);
@@ -830,32 +975,184 @@ function renderHero(){
       h("tbody",null,pts.slice().reverse().map(function(p){return h("tr",null,h("td",{text:dBRy(p.d)}),h("td",{class:"num",text:brl(p.v)}));}))));
   }
 }
-function renderGrid(){
-  let n=0,noq=0;
-  const rows=[];
-  cards.forEach(function(c,id){const p=price(c,cfg.fx);n+=qtyOf(c);if(p.brl==null)noq++;rows.push({id:id,c:c,p:p});});
-  $("count").textContent=cards.size?String(n):"";
-  $("empty").hidden=cards.size>0;
-  setState(noq?noq+(noq===1?" carta está":" cartas estão")+" sem cotação e fora do total.":"");
-  rows.sort(function(a,b){
-    const x=a.p.brl==null?-1:a.p.brl,y=b.p.brl==null?-1:b.p.brl;
-    return y-x||String(a.c.name).localeCompare(String(b.c.name),"pt-BR");
+function folderIcon(){
+  const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg"),pa=document.createElementNS(NS,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","24");svg.setAttribute("height","24");svg.setAttribute("aria-hidden","true");
+  pa.setAttribute("d","M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.7v7.8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z");
+  pa.setAttribute("fill","none");pa.setAttribute("stroke","currentColor");pa.setAttribute("stroke-width","1.6");pa.setAttribute("stroke-linejoin","round");
+  svg.append(pa);
+  return h("span",{class:"fic"},svg);
+}
+const nCards=function(n){return n===1?"1 carta":n+" cartas";};
+function renderFolders(){
+  const ks=kidsOf(view.cur),ul=$("folderList");
+  $("foldersSec").hidden=!(cards.size||folders.size);
+  $("foldersH").textContent=view.cur?"Subpastas":"Pastas";
+  $("foldersHint").textContent=ks.length?"":(view.cur?"Sem subpastas aqui.":"Separe a coleção em pastas: por jogo, fichário, graduadas, trocas.");
+  ul.textContent="";
+  ks.forEach(function(p){
+    const id=p[0],st=statsOf(scopeIds(id)),subs=treeOf(id).size-1,top=st.top?cards.get(st.top):null;
+    ul.append(h("li",null,h("button",{type:"button",class:"frow",id:"fold-"+id,onclick:function(){goFolder(id);}},
+      top?art(top,top.img,"",cardFb(st.top)):folderIcon(),
+      h("span",{class:"sn"},h("span",{class:"nm",text:p[1].name}),
+        h("span",{class:"meta num",text:[nCards(st.n),subs?(subs===1?"1 subpasta":subs+" subpastas"):""].filter(Boolean).join(" · ")})),
+      h("span",{class:"v num",text:brl(st.value)}))));
   });
+}
+/* Categorias automáticas: o mesmo conjunto de cartas visto por jogo, coleção, graduação ou língua. */
+const DIMS={
+  game:function(c){return GAMES[c.game]||"Outro jogo";},
+  set:function(c){return c.set||"Sem coleção";},
+  grade:function(c){return c.grader==="raw"?"Sem graduação":(GRADERS[c.grader]||String(c.grader));},
+  lang:function(c){return LANGS[c.lang]||"Outra língua";}
+};
+function renderCats(ids){
+  const box=$("catList"),m=new Map();
+  ids.forEach(function(id){
+    const c=cards.get(id),k=DIMS[view.dim](c),p=price(c,cfg.fx),e=m.get(k)||{n:0,v:0};
+    e.n+=qtyOf(c);if(p.brl!=null)e.v+=p.brl*qtyOf(c);
+    m.set(k,e);
+  });
+  if(view.cat!=null&&!m.has(view.cat))view.cat=null;
+  $("catsSec").hidden=ids.length<2;
+  box.textContent="";
+  Array.from(m).sort(function(a,b){return b[1].v-a[1].v||a[0].localeCompare(b[0],"pt-BR");}).forEach(function(p,i){
+    box.append(h("button",{type:"button",class:"cat",id:"cat-"+i,"aria-pressed":String(view.cat===p[0]),onclick:function(){view.cat=view.cat===p[0]?null:p[0];renderGrid();}},
+      h("span",{class:"nm",text:p[0]}),h("span",{class:"meta num",text:nCards(p[1].n)+" · "+brl(p[1].v)})));
+  });
+}
+function changeOf(r){
+  const f=firstUnit(r.id);
+  return r.p.brl!=null&&f&&f.v>0&&f.d<today()?(r.p.brl-f.v)/f.v:null;
+}
+function renderGrid(){
+  if(view.cur&&!folders.has(view.cur))view.cur=null;
+  const ids=scopeIds(view.cur),rows=[],q=plain(view.q);
+  let n=0,noq=0;
+  renderFolders();renderCats(ids);
+  ids.forEach(function(id){const c=cards.get(id),p=price(c,cfg.fx),r={id:id,c:c,p:p};r.ch=changeOf(r);n+=qtyOf(c);if(p.brl==null)noq++;rows.push(r);});
+  $("count").textContent=ids.length?String(n):"";
+  $("empty").hidden=cards.size>0;
+  $("tools").hidden=ids.length<4&&!view.q;
+  $("selBtn").hidden=!ids.length;
+  const list=rows.filter(function(r){
+    if(view.cat!=null&&DIMS[view.dim](r.c)!==view.cat)return false;
+    return!q||plain([r.c.name,r.c.set,r.c.num].join(" ")).indexOf(q)>-1;
+  });
+  const byName=function(a,b){return String(a.c.name).localeCompare(String(b.c.name),"pt-BR");};
+  const val=function(r){return r.p.brl==null?-1:r.p.brl;};
+  list.sort(function(a,b){
+    if(view.sort==="name")return byName(a,b);
+    if(view.sort==="new")return(b.c.ts||0)-(a.c.ts||0)||byName(a,b);
+    if(view.sort==="gain"||view.sort==="loss"){
+      if((a.ch==null)!==(b.ch==null))return a.ch==null?1:-1;
+      if(a.ch!=null&&a.ch!==b.ch)return view.sort==="gain"?b.ch-a.ch:a.ch-b.ch;
+    }
+    return val(b)-val(a)||byName(a,b);
+  });
+  view.shown=list.map(function(r){return r.id;});
+  const msg=[];
+  if(!ids.length&&cards.size)msg.push("Esta pasta ainda não tem cartas. Toque no + para buscar uma carta, ou mova cartas para cá.");
+  if(noq)msg.push(noq+(noq===1?" carta está":" cartas estão")+" sem cotação e fora do total.");
+  if(list.length<rows.length)msg.push(list.length?"Mostrando "+list.length+" de "+rows.length+".":"Nenhuma carta com esse filtro.");
+  setState(msg.join(" "));
   const ul=$("list");ul.textContent="";
-  rows.forEach(function(r){
-    const c=r.c,f=firstUnit(r.id);
+  list.forEach(function(r){
+    const c=r.c,picked=!!(view.sel&&view.sel.has(r.id));
     let dl=null;
-    if(r.p.brl!=null&&f&&f.v>0&&f.d<today()){const d=(r.p.brl-f.v)/f.v;dl=h("span",{class:"dl num "+(d>=0?"up":"down"),text:(d>=0?"▲ ":"▼ ")+pct(Math.abs(d)).replace("+","")});}
+    if(r.ch!=null)dl=h("span",{class:"dl num "+(r.ch>=0?"up":"down"),text:(r.ch>=0?"▲ ":"▼ ")+pct(Math.abs(r.ch)).replace("+","")});
     const a=art(c,c.img,"",cardFb(r.id));
     a.append(h("span",{class:"badge",text:gradeLabel(c)}));
     if(qtyOf(c)>1)a.append(h("span",{class:"qty num",text:"×"+qtyOf(c)}));
+    if(view.sel)a.append(h("span",{class:"chk","aria-hidden":"true",text:picked?"✓":""}));
     const note=r.p.brl==null?(r.p.miss.length?"aguardando câmbio":"sem cotação"):(r.p.est?"estimativa":"");
-    ul.append(h("li",null,h("button",{type:"button",class:"tile",id:"row-"+r.id,onclick:function(){openCard(r.id);}},
+    ul.append(h("li",null,h("button",{type:"button",class:"tile"+(picked?" pick":""),id:"row-"+r.id,"aria-pressed":view.sel?String(picked):null,onclick:function(){if(view.sel)toggleSel(r.id);else openCard(r.id);}},
       a,
       h("span",{class:"nm",text:c.name||"Sem nome"}),
       h("span",{class:"meta",text:[c.set,c.num].filter(Boolean).join(" · ")||GAMES[c.game]||""}),
       h("span",{class:"pr"},h("span",{class:"v num",text:r.p.brl==null?"R$ —":brl(r.p.brl)}),dl,note?h("span",{class:"n",text:note}):null))));
   });
+}
+/* --- pastas: entrar, criar, renomear, mover, excluir --- */
+function goFolder(id){
+  view.cur=id&&folders.has(id)?id:null;view.cat=null;view.q="";view.sel=null;
+  $("colQ").value="";
+  renderHero();renderGrid();renderSel();
+  window.scrollTo(0,0);
+}
+function closeOv(){const o=$("ov");if(o)o.remove();}
+function openOv(label,kids){
+  closeOv();
+  const ov=h("div",{class:"ov",id:"ov",role:"dialog","aria-modal":"true","aria-label":label,onclick:function(ev){if(ev.target===ov)closeOv();}},h("div",{class:"ovin"},kids));
+  document.body.append(ov);
+  return ov;
+}
+function askName(title,initial,onOk){
+  const inp=h("input",{id:"nameIn",autocomplete:"off",maxlength:"60",enterkeyhint:"done",value:initial||""}),err=h("p",{class:"err",id:"nameErr",role:"alert"});
+  const go=function(ev){
+    ev.preventDefault();
+    const v=inp.value.trim();
+    if(!v){err.textContent="Dê um nome à pasta.";inp.focus();return;}
+    closeOv();onOk(v);
+  };
+  openOv(title,[h("h3",{text:title}),h("form",{class:"form",novalidate:true,onsubmit:go},
+    h("div",{class:"field"},h("label",{for:"nameIn",text:"Nome da pasta"}),inp),err,
+    h("div",{class:"ovrow"},h("button",{type:"button",class:"ghost",id:"nameCancel",onclick:closeOv},"Cancelar"),h("button",{type:"submit",class:"primary",id:"nameOk"},"Salvar")))]);
+  inp.focus();inp.select();
+}
+/* Lista todas as pastas para escolher o destino. o.block: pastas que não podem ser destino. */
+function pickFolder(o){
+  const rows=[];
+  const walk=function(id,depth){kidsOf(id).forEach(function(p){rows.push([p[0],p[1].name,depth]);walk(p[0],depth+1);});};
+  const row=function(id,name,depth,k){
+    const on=o.current===id;
+    return h("button",{type:"button",class:"pickr"+(on?" on":""),id:"pick-"+k,disabled:!!(o.block&&o.block.has(id)),style:"padding-left:"+(depth*18)+"px",onclick:function(){closeOv();o.onPick(id);}},
+      h("span",{text:name}),on?h("span",{class:"meta",text:"atual"}):null);
+  };
+  walk(null,1);
+  openOv(o.title,[h("h3",{text:o.title}),
+    h("div",{class:"pickl"},row(null,"Cards (fora de pastas)",0,"root"),rows.map(function(r,i){return row(r[0],r[1],r[2],i);})),
+    h("div",{class:"ovrow"},
+      o.noNew?null:h("button",{type:"button",class:"ghost",id:"pickNew",onclick:function(){askName("Nova pasta","",function(name){o.onPick(newFolder(name,view.cur));});}},"Nova pasta"),
+      h("button",{type:"button",class:"ghost",id:"pickCancel",onclick:closeOv},"Cancelar"))]);
+}
+function setFolder(ids,to){
+  ids.forEach(function(id){const c=cards.get(id);if(c){const x=clone(c);x.folder=to&&folders.has(to)?to:null;cards.set(id,x);}});
+  save();
+}
+function folderMenu(){
+  const id=view.cur,f=folders.get(id);
+  if(!f)return;
+  const del=h("button",{type:"button",class:"danger",id:"fDel",onclick:function(){
+    if(!del.dataset.armed){del.dataset.armed="1";del.textContent="Toque de novo para excluir a pasta";return;}
+    const up=fPar(folders.get(id));
+    folders.forEach(function(x,k){if(fPar(x)===id)folders.set(k,Object.assign({},x,{parent:up}));});
+    setFolder(Array.from(cards.keys()).filter(function(k){return cFold(cards.get(k))===id;}),up);
+    folders.delete(id);save();closeOv();goFolder(up);
+  }},"Excluir pasta");
+  openOv("Opções da pasta",[h("h3",{text:f.name}),h("p",{class:"hint",text:pathText(id)}),
+    h("button",{type:"button",class:"ghost wide",id:"fRename",onclick:function(){askName("Renomear pasta",f.name,function(v){folders.set(id,Object.assign({},folders.get(id),{name:v.slice(0,60)}));save();renderAll();});}},"Renomear"),
+    h("button",{type:"button",class:"ghost wide",id:"fMove",onclick:function(){pickFolder({title:"Mover a pasta para",current:fPar(f),block:treeOf(id),noNew:true,onPick:function(to){folders.set(id,Object.assign({},folders.get(id),{parent:to}));save();renderAll();}});}},"Mover para outra pasta"),
+    del,
+    h("p",{class:"hint",text:"Ao excluir, as cartas e subpastas sobem para a pasta de cima. Nenhuma carta sai da coleção."}),
+    h("button",{type:"button",class:"ghost wide",id:"fClose",onclick:closeOv},"Fechar")]);
+}
+/* --- seleção de várias cartas para mover --- */
+function renderSel(){
+  const on=!!view.sel,n=on?view.sel.size:0;
+  $("selBar").hidden=!on;
+  $("addBtn").hidden=on||!!sheetKind;
+  $("selBtn").textContent=on?"Cancelar seleção":"Selecionar";
+  $("selN").textContent=n?nCards(n):"Toque nas cartas";
+  $("selMove").disabled=!n;
+}
+function setSel(on){view.sel=on?new Set():null;renderSel();renderGrid();}
+function toggleSel(id){
+  if(!view.sel)return;
+  if(view.sel.has(id))view.sel.delete(id);else view.sel.add(id);
+  const t=$("row-"+id),on=view.sel.has(id);
+  if(t){t.classList.toggle("pick",on);t.setAttribute("aria-pressed",String(on));const k=t.querySelector(".chk");if(k)k.textContent=on?"✓":"";}
+  renderSel();
 }
 function renderInfo(){
   const f=cfg.fx,parts=[];
@@ -868,7 +1165,7 @@ function renderInfo(){
     :(cfg.fxTried?"Não consegui buscar o câmbio agora. Valores em outra moeda ficam fora do total até ele chegar.":"Buscando o câmbio do dia…");
   if(!refreshing)$("prInfo").textContent=cfg.priced?"Preços automáticos atualizados em "+dBRy(cfg.priced)+".":"";
 }
-function renderAll(){renderHero();renderGrid();renderInfo();if(sheetKind==="card"){if(cards.has(openId))refreshDetail();else closeSheet();}}
+function renderAll(){renderHero();renderGrid();renderInfo();renderSel();if(sheetKind==="card"){if(cards.has(openId))refreshDetail();else closeSheet();}}
 
 /* --- folhas --- */
 function showSheet(kind){
@@ -884,7 +1181,7 @@ function closeSheet(){
   sheetKind=null;openId=null;
   $("sheet").hidden=true;$("sheetIn").textContent="";
   document.body.style.overflow="";
-  $("addBtn").hidden=false;
+  $("addBtn").hidden=!!view.sel;
   const back=(kind==="card"&&$("row-"+id))||$("addBtn");
   if(back)back.focus({preventScroll:true});
 }
@@ -980,7 +1277,7 @@ function setCost(el){
   const n=parseNum(el.value);
   edit(function(c){c.cost=n>0?n:null;});
   el.value=n>0?fmtN(n,"BRL"):"";
-  refreshDetail();
+  refreshDetail();renderHero();
 }
 function bump(d){
   const c=edit(function(x){x.qty=Math.max(1,qtyOf(x)+d);});
@@ -1040,6 +1337,15 @@ function buildDetail(){
               h("input",{id:"q-"+sid,inputmode:"decimal",autocomplete:"off",placeholder:"0,00",value:e?fmtN(e.v,s.cur):"",onchange:function(ev){setQuote(sid,ev.target);}})));
       })),
       h("p",{class:"hint",text:p.rule.ids.length>1?"A chave ao lado de cada fonte decide se ela entra na média. Com uma só ligada, o preço é o dela.":"Esta regra usa uma fonte só."})),
+    blk("Pasta",
+      h("p",{class:"hint",id:"dFolder",text:pathText(cFold(c))}),
+      h("button",{type:"button",class:"ghost",id:"moveBtn",onclick:function(){
+        const id=openId;
+        pickFolder({title:"Mover a carta para",current:cFold(cards.get(id)),onPick:function(to){
+          setFolder([id],to);renderHero();renderGrid();
+          if(sheetKind==="card"&&openId===id)buildDetail();
+        }});
+      }},"Mover de pasta")),
     blk("Na coleção",
       c.added?h("p",{class:"hint",text:"Adicionada em "+dBRy(c.added)+"."}):null,
       h("div",{class:"hold"},
@@ -1060,7 +1366,7 @@ function openCard(id){if(!cards.has(id))return;openId=id;showSheet("card");build
 
 /* --- nova carta: busca, depois edições --- */
 function createFrom(d,game,lang,cat,carry){
-  const c={name:String(d.name||"").slice(0,120),game:game,set:String(d.set||"").slice(0,120),num:String(d.num||"").slice(0,40),lang:lang,grader:"raw",grade:null,cond:"NM",qty:1,cost:null,q:{},sel:{},ap:d.ap||{},img:d.img||null,imgL:d.imgL||null,cat:cat||null,fins:d.fins||null,fin:d.fin||null,added:today(),ts:Date.now()};
+  const c={name:String(d.name||"").slice(0,120),game:game,set:String(d.set||"").slice(0,120),num:String(d.num||"").slice(0,40),lang:lang,grader:"raw",grade:null,cond:"NM",qty:1,cost:null,q:{},sel:{},ap:d.ap||{},img:d.img||null,imgL:d.imgL||null,cat:cat||null,fins:d.fins||null,fin:d.fin||null,folder:view.cur&&folders.has(view.cur)?view.cur:null,added:today(),ts:Date.now()};
   if(carry)Object.assign(c,carry);
   const id=rid();
   cards.set(id,c);persistCard();
@@ -1135,7 +1441,7 @@ async function choose(p){
     const old=add.swap?cards.get(add.swap):null,game=add.card.game,lang=old?old.lang:add.lang;
     if(old)cards.delete(add.swap);
     add.swap=null;add.card=null;add.prints=null;
-    createFrom(r.d,game,lang,r.cat,old?{qty:old.qty,cost:old.cost,grader:old.grader,grade:old.grade,cond:old.cond,added:old.added}:null);
+    createFrom(r.d,game,lang,r.cat,old?{qty:old.qty,cost:old.cost,grader:old.grader,grade:old.grade,cond:old.cond,added:old.added,folder:cFold(old)}:null);
   }catch(e){if(m)m.textContent="Não consegui trazer essa edição agora. Tente de novo em instantes.";}
 }
 function backToResults(){add.card=null;add.prints=null;buildAdd();}
@@ -1311,6 +1617,7 @@ function buildAdd(){
       h("input",{id:"aQ","aria-label":"Nome da carta, na língua escolhida",placeholder:"Nome da carta",autocomplete:"off",enterkeyhint:"search",value:add.q}),
       add.game==="pokemon"?h("input",{id:"aN","aria-label":"Número da carta",placeholder:"Nº",autocomplete:"off",inputmode:"numeric",value:add.n}):null,
       h("button",{type:"submit",class:"primary",id:"aFind"},"Buscar")),
+    view.cur&&folders.has(view.cur)?h("p",{class:"hint",id:"aDest",text:"A carta entra em "+pathText(view.cur)+"."}):null,
     h("p",{class:"hint",id:"aMsg",role:"status",text:"Escreva o nome como está na carta. Depois é só escolher a edição."}),
     h("ul",{class:"res",id:"aRes"}),
     h("button",{type:"button",class:"link",id:"aManual",onclick:buildManual},"Não achei: cadastrar à mão"));
@@ -1330,7 +1637,7 @@ function saveManual(ev){
   const name=$("mName").value.trim();
   if(!name){$("mErr").textContent="Dê um nome à carta para salvar.";$("mName").focus();return;}
   const grader=$("mGrader").value;
-  const c={name:name.slice(0,120),game:$("mGame").value,set:$("mSet").value.trim().slice(0,120),num:$("mNum").value.trim().slice(0,40),lang:$("mLang").value,grader:grader,grade:grader==="raw"?null:$("mGrade").value,cond:grader==="raw"?$("mGrade").value:null,qty:Math.max(1,parseInt($("mQty").value,10)||1),cost:null,q:{},sel:{},ap:{},img:null,imgL:null,cat:null,added:today(),ts:Date.now()};
+  const c={name:name.slice(0,120),game:$("mGame").value,set:$("mSet").value.trim().slice(0,120),num:$("mNum").value.trim().slice(0,40),lang:$("mLang").value,grader:grader,grade:grader==="raw"?null:$("mGrade").value,cond:grader==="raw"?$("mGrade").value:null,qty:Math.max(1,parseInt($("mQty").value,10)||1),cost:null,q:{},sel:{},ap:{},img:null,imgL:null,cat:null,folder:view.cur&&folders.has(view.cur)?view.cur:null,added:today(),ts:Date.now()};
   const id=rid();
   cards.set(id,c);persistCard();renderHero();renderGrid();
   openId=id;sheetKind="card";$("sheet").scrollTop=0;buildDetail();
@@ -1366,7 +1673,7 @@ function buildManual(){
 /* --- backup --- */
 function exportBackup(){
   try{
-    const blob=new Blob([JSON.stringify({app:"acervo",v:1,at:new Date().toISOString(),cards:Array.from(cards),days:Array.from(days),cfg:cfg})],{type:"application/json"});
+    const blob=new Blob([JSON.stringify({app:"acervo",v:1,at:new Date().toISOString(),cards:Array.from(cards),days:Array.from(days),folders:Array.from(folders),cfg:cfg})],{type:"application/json"});
     const url=URL.createObjectURL(blob),a=h("a",{href:url,download:"acervo-backup-"+today()+".json"});
     document.body.append(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url);},4000);
@@ -1397,7 +1704,9 @@ function applyImport(){
   cards.clear();days.clear();
   d.cards.forEach(function(p){if(Array.isArray(p)&&p[1]&&typeof p[1]==="object")cards.set(String(p[0]),p[1]);});
   (d.days||[]).forEach(function(p){if(Array.isArray(p))days.set(String(p[0]),p[1]);});
+  readFolders(d.folders);
   cfg=cfgFrom(d.cfg);
+  view.cur=null;view.cat=null;view.sel=null;applyUi();
   save();renderAll();
   $("bkMsg").textContent="Backup importado: "+cards.size+(cards.size===1?" carta.":" cartas.");
 }
@@ -1409,6 +1718,20 @@ $("refreshBtn").addEventListener("click",function(){refreshAll();});
 $("exportBtn").addEventListener("click",exportBackup);
 $("importBtn").addEventListener("click",function(){$("importFile").click();});
 $("importFile").addEventListener("change",importPicked);
+$("newFolder").addEventListener("click",function(){askName(view.cur?"Nova subpasta":"Nova pasta","",function(name){newFolder(name,view.cur);renderGrid();});});
+$("folderOpts").addEventListener("click",folderMenu);
+$("dimSel").addEventListener("change",function(ev){view.dim=ev.target.value;view.cat=null;cfg.ui.dim=view.dim;save();renderGrid();});
+$("sortSel").addEventListener("change",function(ev){view.sort=ev.target.value;cfg.ui.sort=view.sort;save();renderGrid();});
+$("colQ").addEventListener("input",function(ev){view.q=ev.target.value;renderGrid();});
+$("selBtn").addEventListener("click",function(){setSel(!view.sel);});
+$("selDone").addEventListener("click",function(){setSel(false);});
+$("selAll").addEventListener("click",function(){if(!view.sel)return;view.shown.forEach(function(id){view.sel.add(id);});renderSel();renderGrid();});
+$("selMove").addEventListener("click",function(){
+  if(!view.sel||!view.sel.size)return;
+  const ids=Array.from(view.sel);
+  pickFolder({title:"Mover "+nCards(ids.length)+" para",current:undefined,onPick:function(to){setFolder(ids,to);view.sel=null;renderAll();}});
+});
+function applyUi(){view.dim=cfg.ui.dim;view.sort=cfg.ui.sort;$("dimSel").value=view.dim;$("sortSel").value=view.sort;}
 Array.prototype.forEach.call(document.querySelectorAll(".rg"),function(b){
   b.addEventListener("click",function(){
     range=parseInt(b.dataset.n,10)||0;
@@ -1417,12 +1740,16 @@ Array.prototype.forEach.call(document.querySelectorAll(".rg"),function(b){
   });
 });
 document.addEventListener("keydown",function(e){
-  if(e.key!=="Escape"||!sheetKind)return;
-  if($("rarOv"))closeRar();else closeSheet();
+  if(e.key!=="Escape")return;
+  if($("ov"))closeOv();
+  else if($("rarOv"))closeRar();
+  else if(sheetKind)closeSheet();
+  else if(view.sel)setSel(false);
 });
 window.addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){renderHero();if(sheetKind==="card")refreshDetail();},200);});
 
 load();
+applyUi();
 renderAll();
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),alone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
 $("install").hidden=!(ios&&!alone);
