@@ -441,6 +441,24 @@ async function pokeSets(L){
   try{(await J("https://api.tcgdex.net/v2/"+L+"/sets")).forEach(function(s){m[s.id]={n:s.name,c:s.cardCount&&s.cardCount.official};});}catch(e){}
   setsBy[L]=m;return m;
 }
+/* Segunda fonte de imagem do Pokémon, para cartas que o catálogo principal traz sem imagem.
+   O endereço é deduzido do código da carta e só é usado depois de conferido. */
+function ptcgGuess(id,hi){
+  const i=String(id).lastIndexOf("-");
+  if(i<1)return null;
+  let set=id.slice(0,i).toLowerCase(),n=id.slice(i+1);
+  set=set.replace(/^sv0?(\d+)\.5$/,"sv$1pt5").replace(/^swsh12\.5/,"swsh12pt5").replace(/^sv0(\d)/,"sv$1").replace(/\./g,"");
+  if(/^\d+$/.test(n))n=String(parseInt(n,10));
+  return"https://images.pokemontcg.io/"+encodeURIComponent(set)+"/"+encodeURIComponent(n)+(hi?"_hires":"")+".png";
+}
+async function headOk(u){
+  try{const r=await fetch(u,{method:"HEAD"});return r.ok;}catch(e){return false;}
+}
+async function pokeAlt(id){
+  const u=ptcgGuess(id);
+  if(u&&await headOk(u))return u;
+  try{const e=await J("https://api.tcgdex.net/v2/en/cards/"+encodeURIComponent(id));return https(e&&e.image?e.image+"/low.webp":null);}catch(e){return null;}
+}
 function tcgPick(tp,fin){
   if(!tp)return{fins:[],fin:null,v:null};
   const fins=Object.keys(tp).filter(function(k){return tp[k]&&typeof tp[k]==="object";});
@@ -462,7 +480,12 @@ async function pokeData(id,lang,fin){
   const cv=cm&&(cm.trend>0?cm.trend:(cm.avg30>0?cm.avg30:cm.avg));
   if(cv>0)ap.cm={v:cv,d:td};
   const off=d.set&&d.set.cardCount&&d.set.cardCount.official;
-  return{name:d.name,set:d.set&&d.set.name,num:d.localId+(off?"/"+off:""),img:https(image?image+"/low.webp":null),imgL:https(image?image+"/high.webp":null),ap:ap,fins:t.fins,fin:t.fin};
+  let img=https(image?image+"/low.webp":null),imgL=https(image?image+"/high.webp":null);
+  if(!img){
+    const g=ptcgGuess(id);
+    if(g&&await headOk(g)){const gh=ptcgGuess(id,true);img=g;imgL=(await headOk(gh))?gh:g;}
+  }
+  return{name:d.name,set:d.set&&d.set.name,num:d.localId+(off?"/"+off:""),img:img,imgL:imgL,ap:ap,fins:t.fins,fin:t.fin};
 }
 async function searchPokemon(name,num,lang){
   const L=TL[lang]||"en";
@@ -471,7 +494,7 @@ async function searchPokemon(name,num,lang){
   const list=(got[0]||[]).filter(function(b){return isNaN(n)||parseInt(b.localId,10)===n;}).map(function(b){
     const sid=b.id.slice(0,b.id.lastIndexOf("-")),s=sets[sid]||{};
     return{name:b.name,sub:(s.n||sid)+" · "+b.localId+(s.c?"/"+s.c:""),img:https(b.image?b.image+"/low.webp":null),game:"pokemon",
-      lazy:L==="en"?null:async function(){const e=await J("https://api.tcgdex.net/v2/en/cards/"+encodeURIComponent(b.id));return https(e&&e.image?e.image+"/low.webp":null);},
+      lazy:function(){return pokeAlt(b.id);},
       pick:async function(){createFrom(await pokeData(b.id,lang),"pokemon",lang,{src:"tcgdex",id:b.id});}};
   });
   return list;
@@ -668,7 +691,7 @@ function drawChart(box,pts,H){
 function ph(c){
   return h("span",{class:"ph g-"+(GAMES[c.game]?c.game:"outro")},h("b",{text:(c.name||"?").trim().charAt(0).toUpperCase()}),h("small",{text:"sem imagem"}));
 }
-const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io"];
+const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io"];
 function art(c,src,alt){
   const box=h("span",{class:"art"}),u=https(src);
   if(u){

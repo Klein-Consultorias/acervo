@@ -3,7 +3,7 @@
 App pessoal para acompanhar o valor de coleções. Nesta versão: card games (Pokémon, Yu-Gi-Oh! e Magic).
 
 - Página estática, sem servidor. A coleção fica guardada no próprio aparelho (use "Exportar backup").
-- Imagem e dados das cartas: TCGdex (Pokémon), YGOPRODeck (Yu-Gi-Oh!) e Scryfall (Magic).
+- Imagem e dados das cartas: TCGdex (Pokémon), YGOPRODeck (Yu-Gi-Oh!) e Scryfall (Magic). Quando o TCGdex não tem a imagem, o app usa a do images.pokemontcg.io.
 - Preços automáticos de cartas sem graduação: TCGplayer e Cardmarket, lidos desses catálogos.
 - Câmbio: PTAX do Banco Central do Brasil.
 - As imagens são baixadas uma vez por aparelho e guardadas em cache.
