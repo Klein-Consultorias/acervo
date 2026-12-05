@@ -26,6 +26,7 @@ button{cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 .hint{color:var(--muted);font-size:14px}
 .up{color:var(--gain)}.down{color:var(--loss)}
+[hidden]{display:none!important}
 .link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -77,14 +78,14 @@ button{cursor:pointer}
   <p class="total num" id="total">R$ —</p>
   <p class="delta num" id="delta">Abrindo sua coleção…</p>
   <div class="chart" id="chart" role="img" aria-label="Valor da coleção ao longo do tempo"></div>
-  <div class="ranges" role="group" aria-label="Período do gráfico">
+  <div class="ranges" id="ranges" role="group" aria-label="Período do gráfico">
     <button type="button" class="rg" id="rg-7" data-n="7" aria-pressed="false">7D</button>
     <button type="button" class="rg" id="rg-30" data-n="30" aria-pressed="false">1M</button>
     <button type="button" class="rg" id="rg-90" data-n="90" aria-pressed="false">3M</button>
     <button type="button" class="rg" id="rg-365" data-n="365" aria-pressed="false">1A</button>
     <button type="button" class="rg" id="rg-0" data-n="0" aria-pressed="true">Tudo</button>
   </div>
-  <details class="tbl"><summary>Ver valores em tabela</summary><div id="tbl"></div></details>
+  <details class="tbl" id="tblBox"><summary>Ver valores em tabela</summary><div id="tbl"></div></details>
 </header>
 
 <style>
@@ -607,7 +608,8 @@ function renderHero(){
   cards.forEach(function(c){const p=price(c,cfg.fx);if(p.brl!=null)total+=p.brl*qtyOf(c);});
   $("total").textContent=brl(total);
   const hd=holdings(),arr=daysArr(),t=today();
-  const pts=cut(seriesFrom(arr,hd.ids,hd.qty,t,hd.live),range,t);
+  const all=seriesFrom(arr,hd.ids,hd.qty,t,hd.live),pts=cut(all,range,t),few=all.length<2;
+  $("chart").hidden=few;$("ranges").hidden=few;$("tblBox").hidden=few;
   const el=$("delta");el.className="delta num";
   if(pts.length<2)el.textContent=cards.size?"O histórico começa hoje. A curva anda a cada atualização de preço.":"Nenhuma carta cadastrada ainda.";
   else{
@@ -615,7 +617,7 @@ function renderHero(){
     el.textContent=(g.gain>=0?"▲ ":"▼ ")+brl(Math.abs(g.gain))+(g.base>0?" ("+pct(g.gain/g.base)+")":"")+" de valorização desde "+dBRy(pts[0].d);
     el.classList.add(g.gain>=0?"up":"down");
   }
-  drawChart($("chart"),pts,176);
+  if(!few)drawChart($("chart"),pts,176);
   const tb=$("tbl");tb.textContent="";
   if(pts.length){
     tb.append(h("table",null,h("thead",null,h("tr",null,h("th",{scope:"col",text:"Data"}),h("th",{scope:"col",text:"Valor da coleção"}))),
