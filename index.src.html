@@ -560,23 +560,41 @@ function ph(c){
   return h("span",{class:"ph g-"+(GAMES[c.game]?c.game:"outro")},h("b",{text:(c.name||"?").trim().charAt(0).toUpperCase()}),h("small",{text:"sem imagem"}));
 }
 const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io"];
-function art(c,src,alt){
+/* fb: função opcional que busca outra imagem quando a primeira falha duas vezes. */
+function art(c,src,alt,fb,eager){
   const box=h("span",{class:"art"}),u=https(src);
   if(u){
-    let host="";
-    try{host=new URL(u).hostname;}catch(e){}
-    const im=h("img",{alt:alt||"",loading:"lazy",decoding:"async",crossorigin:IMG_OPEN.indexOf(host)>-1?"anonymous":null});
-    let again=false;
+    const im=h("img",{alt:alt||"",loading:eager?"eager":"lazy",decoding:"async"});
+    const point=function(v){
+      let host="";
+      try{host=new URL(v).hostname;}catch(e){}
+      if(IMG_OPEN.indexOf(host)>-1)im.setAttribute("crossorigin","anonymous");else im.removeAttribute("crossorigin");
+      im.removeAttribute("src");im.src=v;
+    };
+    const give=function(){im.replaceWith(ph(c));};
+    let tries=0;
     im.addEventListener("error",function(){
-      if(again){im.replaceWith(ph(c));return;}
-      again=true;
-      const redo=function(){setTimeout(function(){im.removeAttribute("src");im.src=u;},700);};
-      try{caches.open(IMG_CACHE).then(function(k){return k.delete(u);}).then(redo,redo);}catch(e){redo();}
+      tries++;
+      if(tries===1){
+        const redo=function(){setTimeout(function(){point(u);},700);};
+        try{caches.open(IMG_CACHE).then(function(k){return k.delete(u);}).then(redo,redo);}catch(e){redo();}
+      }else if(tries===2&&fb){
+        Promise.resolve().then(fb).then(function(v){v=https(v);if(v&&v!==u)point(v);else give();},give);
+      }else give();
     });
-    im.src=u;
+    point(u);
     box.append(im);
   }else box.append(ph(c));
   return box;
+}
+function cardFb(id){
+  const c=cards.get(id);
+  if(!c||!c.cat||c.cat.src!=="tcgdex")return null;
+  return async function(){
+    const u=await pokeAlt(c.cat.id),cur=cards.get(id);
+    if(u&&cur){const n=clone(cur);n.img=u;n.imgL=u;cards.set(id,n);save();}
+    return u;
+  };
 }
 const gradeLabel=function(c){return c.grader==="raw"?(c.cond||"NM"):(GRADERS[c.grader]||"")+" "+(c.grade||"10");};
 function firstUnit(id){
@@ -620,7 +638,7 @@ function renderGrid(){
     const c=r.c,f=firstUnit(r.id);
     let dl=null;
     if(r.p.brl!=null&&f&&f.v>0&&f.d<today()){const d=(r.p.brl-f.v)/f.v;dl=h("span",{class:"dl num "+(d>=0?"up":"down"),text:(d>=0?"▲ ":"▼ ")+pct(Math.abs(d)).replace("+","")});}
-    const a=art(c,c.img,"");
+    const a=art(c,c.img,"",cardFb(r.id));
     a.append(h("span",{class:"badge",text:gradeLabel(c)}));
     if(qtyOf(c)>1)a.append(h("span",{class:"qty num",text:"×"+qtyOf(c)}));
     const note=r.p.brl==null?(r.p.miss.length?"aguardando câmbio":"sem cotação"):(r.p.est?"estimativa":"");
@@ -781,7 +799,7 @@ function buildDetail(){
   const box=$("sheetIn");box.textContent="";
   box.append(
     h("div",{class:"bar"},h("button",{type:"button",class:"ghost",id:"backBtn",onclick:closeSheet},"‹ Voltar")),
-    h("div",{class:"dart"},art(c,c.imgL||c.img,"Imagem da carta "+(c.name||""))),
+    h("div",{class:"dart"},art(c,c.imgL||c.img,"Imagem da carta "+(c.name||""),cardFb(openId),true)),
     h("div",{class:"dhead"},
       h("h2",{id:"sheetTitle",text:c.name||"Sem nome"}),
       h("p",{class:"meta",text:[GAMES[c.game]||"",c.set,c.num,LANGS[c.lang]].filter(Boolean).join(" · ")}),
@@ -846,7 +864,7 @@ function showResults(list){
   const tok=++resTok;
   ul.className="res";ul.textContent="";
   list.forEach(function(r,i){
-    r.el=art({name:r.name,game:r.game},r.img,"");
+    r.el=art({name:r.name,game:r.game},r.img,"",r.lazy);
     ul.append(h("li",null,h("button",{type:"button",class:"rt",id:"res-"+i,onclick:async function(){
       addMsg("Trazendo os dados da carta…");
       try{await r.pick();}catch(e){addMsg("Não consegui trazer essa carta agora. Tente de novo em instantes.");}
