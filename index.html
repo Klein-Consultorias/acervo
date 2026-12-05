@@ -240,18 +240,15 @@ button{cursor:pointer}
 .et .v{font-size:14px;font-weight:600}
 .eds.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}
 .eds.three .nm{font-size:13px}
-.eds.three .meta{font-size:12px}
+.eds.three .meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eds.three .cur{left:6px;bottom:6px}
 .cur{position:absolute;left:8px;bottom:8px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:700;padding:4px 8px;border-radius:7px}
-.ysets{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
-.yset{border-top:1px solid var(--line);padding:14px 0;display:flex;flex-direction:column;gap:10px}
-.yset .nm{font-weight:600;line-height:1.25}
-.yset .meta{font-size:13px;color:var(--muted);margin-top:2px}
-.rar{display:flex;flex-wrap:wrap;gap:8px}
-.rarb{border:0;border-radius:12px;background:var(--surface);padding:10px 13px;min-height:44px;font-size:14px;font-weight:600;display:flex;gap:10px;align-items:baseline;text-align:left}
-.rarb span{color:var(--muted);font-weight:500}
-.rarb.on{background:var(--accent);color:var(--ink)}
-.rarb.on span{color:var(--ink)}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center}
+.ovin{width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.ovin h3{font-size:20px;font-weight:700;line-height:1.2}
+.ovin .res{margin-top:4px}
+.ovin .art{background:var(--surface2)}
+.ovin .ghost{background:var(--surface2)}
 .err{color:var(--loss);font-size:14px}
 .err:empty{display:none}
 </style>
@@ -591,23 +588,110 @@ function ygoSetDates(){
     .catch(function(){ygoSetsP=null;return{};});
   return ygoSetsP;
 }
+/* Imagem de cada edição do Yu-Gi-Oh!: a galeria da carta no Yugipedia lista um arquivo por
+   coleção, região, raridade e tiragem (Nome-COLEÇÃO-REGIÃO-RARIDADE-TIRAGEM.png).
+   O site só entrega a imagem original (sem miniatura) para páginas de fora. */
+const YP="https://yugipedia.com/api.php?format=json&origin=*&action=query";
+const YP_RAR={"common":"C","rare":"R","super rare":"SR","ultra rare":"UR","secret rare":"ScR","ultimate rare":"UtR","ghost rare":"GR","starlight rare":"StR","collector's rare":"CR","prismatic secret rare":"PScR","platinum secret rare":"PlScR","quarter century secret rare":"QCScR","gold rare":"GUR","gold secret rare":"GScR","ghost/gold rare":"GGR","premium gold rare":"PGR","platinum rare":"PlR","starfoil rare":"SFR","shatterfoil rare":"SHR","mosaic rare":"MSR","extra secret rare":"EScR","ultra secret rare":"UScR","10000 secret rare":"10000ScR","short print":"SP","super short print":"SSP","normal parallel rare":"NPR","super parallel rare":"SPR","ultra parallel rare":"UPR","duel terminal normal parallel rare":"DNPR","duel terminal rare parallel rare":"DRPR","duel terminal super parallel rare":"DSPR","duel terminal ultra parallel rare":"DUPR","duel terminal secret parallel rare":"DScPR","ultra rare (pharaoh's rare)":"URPR","secret rare (pharaoh's rare)":"ScRPR"};
+const ypIdx={},ypUrl={};
+function ypIndex(nameEn){
+  if(!nameEn)return Promise.resolve({});
+  if(!ypIdx[nameEn])ypIdx[nameEn]=(async function(){
+    const key=String(nameEn).replace(/[^A-Za-z0-9]/g,"").toLowerCase(),all={},own={};
+    let cont=null,n=0;
+    do{
+      const j=await J(YP+"&prop=images&imlimit=500&titles="+encodeURIComponent("Card Gallery:"+nameEn)+(cont?"&imcontinue="+encodeURIComponent(cont):""));
+      const pg=j&&j.query&&j.query.pages?Object.values(j.query.pages)[0]:null;
+      ((pg&&pg.images)||[]).forEach(function(x){
+        const f=String(x.title).replace(/^File:/,""),b=f.replace(/\.[A-Za-z0-9]+$/,"").split("-");
+        if(b.length<5)return;
+        const it={reg:b[2],rar:b[3],ed:b[4],extra:b.slice(5).join("-"),file:f};
+        (all[b[1]]=all[b[1]]||[]).push(it);
+        if(b[0].toLowerCase()===key)(own[b[1]]=own[b[1]]||[]).push(it);
+      });
+      cont=j&&j.continue&&j.continue.imcontinue;n++;
+      if(cont)await wait(250);
+    }while(cont&&n<5);
+    return Object.keys(own).length?own:all;
+  })().catch(function(){delete ypIdx[nameEn];return{};});
+  return ypIdx[nameEn];
+}
+/* Arquivos candidatos para uma edição, do melhor para o pior. */
+function ypRank(idx,code,rarity,lang){
+  const list=idx[String(code||"").split("-")[0]]||[],pref=lang==="pt"?["PT","EN","NA","EU","AU"]:["EN","NA","EU","AU"];
+  const want=YP_RAR[String(rarity||"").toLowerCase()]||null;
+  return list.map(function(x){
+    const r=pref.indexOf(x.reg);
+    if(r<0)return null;
+    return[(want&&x.rar===want?100:0)+(pref.length-r)*10+(x.extra?0:5)+(x.ed==="1E"?2:(x.ed==="UE"||x.ed==="LE"?1:0)),x.file];
+  }).filter(Boolean).sort(function(a,b){return b[0]-a[0];}).slice(0,3).map(function(x){return x[1];});
+}
+/* Endereço da imagem original de cada arquivo; a galeria também lista arquivos que ainda não existem. */
+async function ypUrls(files){
+  const need=files.filter(function(f,i,a){return!(f in ypUrl)&&a.indexOf(f)===i;});
+  for(let i=0;i<need.length;i+=50){
+    const part=need.slice(i,i+50);
+    try{
+      const j=await J(YP+"&prop=imageinfo&iiprop=url&titles="+encodeURIComponent(part.map(function(f){return"File:"+f;}).join("|")));
+      const back={};
+      ((j.query&&j.query.normalized)||[]).forEach(function(x){back[x.to]=x.from;});
+      part.forEach(function(f){ypUrl[f]=null;});
+      Object.values((j.query&&j.query.pages)||{}).forEach(function(pg){
+        const ii=pg.imageinfo&&pg.imageinfo[0],t=String(back[pg.title]||pg.title).replace(/^File:/,"");
+        if(ii&&ii.url)ypUrl[t]=https(ii.url);
+      });
+    }catch(e){}
+    if(i+50<need.length)await wait(300);
+  }
+}
+/* Resolve em lote a imagem de várias edições (itens com code, rar; recebem scan). */
+function ypScan(card,items){
+  const pend=items.filter(function(x){return!x.scan&&!x.p&&x.code;});
+  if(!pend.length)return Promise.resolve();
+  const p=(async function(){
+    const idx=await ypIndex(card.nameEn);
+    pend.forEach(function(x){x.cand=ypRank(idx,x.code,x.rar,card.lang);});
+    for(let round=0;round<3;round++){
+      const need=pend.filter(function(x){return!x.scan&&x.cand.length>round;});
+      if(!need.length)break;
+      await ypUrls(need.map(function(x){return x.cand[round];}));
+      need.forEach(function(x){const u=ypUrl[x.cand[round]];if(u){x.scan=u;applyScan(x);}});
+    }
+  })().catch(function(){});
+  pend.forEach(function(x){x.p=p;});
+  return p;
+}
+async function ypOne(card,r){
+  if(!r.scan)await(r.p||ypScan(card,[r]));
+  return r.scan||null;
+}
 function ygoCard(c,lang){
-  const im=(c.card_images&&c.card_images[0])||{},sets=c.card_sets||[];
-  return{name:c.name,game:"yugioh",img:https(im.image_url_small),rows:true,
+  const im=(c.card_images&&c.card_images[0])||{},sets=c.card_sets||[],base=https(im.image_url_small);
+  const card={name:c.name,nameEn:c.name_en||c.name,game:"yugioh",img:base,ygo:true,lang:lang,eds:null,
     count:sets.map(function(x){return x.set_code+"|"+x.set_name;}).filter(function(v,i,a){return a.indexOf(v)===i;}).length||1,
     open:async function(){
+      if(card.eds)return card.eds;
       const dates=await ygoSetDates(),by={},out=[];
+      const rarity=function(x){
+        const pr=parseFloat(x.set_price);
+        const r={rar:x.set_rarity,price:pr>0?pr:null,id:c.id+"|"+x.set_code+"|"+x.set_rarity,code:x.set_code,scan:null};
+        r.pick=async function(){
+          const d=ygoData(c,x.set_code,x.set_rarity,lang),scan=x.set_code?await ypOne(card,r):null;
+          if(scan){d.img=scan;d.imgL=scan;}
+          return{d:d,cat:{src:"ygo",id:c.id,code:x.set_code,rar:x.set_rarity}};
+        };
+        return r;
+      };
       sets.forEach(function(x){
         const k=x.set_code+"|"+x.set_name;
-        if(!by[k]){const d=dates[x.set_name]||null;by[k]={title:x.set_name,num:ygoCode(x.set_code,lang),date:d,ord:d?dayN(d):-199999,game:"yugioh",name:c.name,rars:[]};out.push(by[k]);}
-        const pr=parseFloat(x.set_price);
-        by[k].rars.push({rar:x.set_rarity,price:pr>0?pr:null,id:c.id+"|"+x.set_code+"|"+x.set_rarity,
-          pick:async function(){return{d:ygoData(c,x.set_code,x.set_rarity,lang),cat:{src:"ygo",id:c.id,code:x.set_code,rar:x.set_rarity}};}});
+        if(!by[k]){const d=dates[x.set_name]||null;by[k]={title:x.set_name,code:x.set_code,rar:x.set_rarity,num:ygoCode(x.set_code,lang),date:d,ord:d?dayN(d):-199999,scan:null,rars:[]};out.push(by[k]);}
+        by[k].rars.push(rarity(x));
       });
-      if(!out.length)out.push({title:"Sem coleção listada",num:"",date:null,ord:0,game:"yugioh",name:c.name,
-        rars:[{rar:"Carta",price:null,id:c.id+"|null|null",pick:async function(){return{d:ygoData(c,null,null,lang),cat:{src:"ygo",id:c.id,code:null,rar:null}};}}]});
+      if(!out.length)out.push({title:"Sem coleção listada",code:null,rar:null,num:"",date:null,ord:0,scan:null,rars:[rarity({set_code:null,set_rarity:"Carta",set_price:"0"})]});
+      card.eds=out;
       return out;
     }};
+  return card;
 }
 async function searchYgo(name,lang){
   let j;
@@ -811,7 +895,7 @@ function drawChart(box,pts,H){
 function ph(c){
   return h("span",{class:"ph g-"+(GAMES[c.game]?c.game:"outro")},h("b",{text:(c.name||"?").trim().charAt(0).toUpperCase()}),h("small",{text:"sem imagem"}));
 }
-const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io"];
+const IMG_CACHE="acervo-img-v2",IMG_OPEN=["assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io","img.yugipedia.com"];
 /* fb: função opcional que busca outra imagem quando a primeira falha duas vezes. */
 function art(c,src,alt,fb,eager){
   const box=h("span",{class:"art"}),u=https(src);
@@ -841,7 +925,10 @@ function art(c,src,alt,fb,eager){
 }
 function cardFb(id){
   const c=cards.get(id);
-  if(!c||!c.cat||c.cat.src!=="tcgdex")return null;
+  if(!c||!c.cat)return null;
+  /* Yu-Gi-Oh!: se a imagem da edição falhar, mostra a arte padrão da carta (sem trocar o que está guardado). */
+  if(c.cat.src==="ygo")return function(){return"https://images.ygoprodeck.com/images/cards_small/"+encodeURIComponent(c.cat.id)+".jpg";};
+  if(c.cat.src!=="tcgdex")return null;
   return async function(){
     const u=await pokeAlt(c.cat.id),cur=cards.get(id);
     if(u&&cur){const n=clone(cur);n.img=u;n.imgL=u;cards.set(id,n);save();}
@@ -1161,7 +1248,7 @@ async function openEditions(card){
 function isCurrent(id){
   const c=add.swap?cards.get(add.swap):null;
   if(!c||!c.cat)return false;
-  return c.cat.src==="ygo"?id===c.cat.id+"|"+c.cat.code+"|"+c.cat.rar:id===c.cat.id;
+  return c.cat.src==="ygo"?id===c.cat.id+"|"+c.cat.code+"|"+(c.cat.rar==null&&c.cat.code==null?"Carta":c.cat.rar):id===c.cat.id;
 }
 function edMatches(p){
   if(add.fser&&p.ser!==add.fser)return false;
@@ -1190,9 +1277,53 @@ function backToCard(){
   if(!cards.has(id)){closeSheet();return;}
   openId=id;sheetKind="card";$("sheet").scrollTop=0;buildDetail();
 }
+/* A imagem da edição pesa cerca de meio megabyte: só é carregada quando a edição aparece na tela. */
+let scanIO=null;
+function applyScan(it){
+  if(!it.show||!it.scan||!it.mk||!it.el||!it.el.isConnected||it.el._scan===it.scan)return;
+  const na=it.mk();
+  na._scan=it.scan;it.el.replaceWith(na);it.el=na;
+}
+function watchScan(it){
+  if(it.show||!it.el)return;
+  if(!("IntersectionObserver" in window)){it.show=true;applyScan(it);return;}
+  if(!scanIO)scanIO=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting)return;
+      const x=e.target._it;
+      scanIO.unobserve(e.target);
+      if(x){x.show=true;applyScan(x);}
+    });
+  },{root:$("sheet"),rootMargin:"240px 0px"});
+  it.el._it=it;scanIO.observe(it.el);
+}
+function closeRar(){const o=$("rarOv");if(o)o.remove();}
+function openRar(g){
+  const card=add.card;
+  if(!card)return;
+  closeRar();
+  const back=function(){return card.img;};
+  const ov=h("div",{class:"ov",id:"rarOv",role:"dialog","aria-modal":"true","aria-label":"Escolha a raridade",onclick:function(ev){if(ev.target===ov)closeRar();}},
+    h("div",{class:"ovin"},
+      h("h3",{text:g.title}),
+      h("p",{class:"hint num",text:[g.num,g.date?g.date.slice(0,4):""].filter(Boolean).join(" · ")+" · escolha a raridade"}),
+      h("ul",{class:"res"},g.rars.map(function(r,k){
+        const cur=isCurrent(r.id);
+        r.show=true;
+        r.mk=function(){return art({name:card.name,game:"yugioh"},r.scan||card.img,"",back);};
+        r.el=r.mk();
+        return h("li",null,h("button",{type:"button",class:"rt",id:"rar-"+k,onclick:function(){closeRar();choose(r);}},
+          r.el,h("span",{class:"nm",text:r.rar}),h("span",{class:"meta num",text:cur?"atual":(r.price?"US$ "+fmtN(r.price,"USD"):"sem preço")})));
+      })),
+      h("button",{type:"button",class:"ghost wide",id:"rarCancel",onclick:closeRar},"Cancelar")));
+  $("sheetIn").append(ov);
+  ypScan(card,g.rars);
+  $("rar-0").focus({preventScroll:true});
+}
 function renderEditions(){
   const card=add.card,all=add.prints||[],body=$("edBody");
   if(!card||!body)return;
+  if(scanIO)scanIO.disconnect();
   const tok=++resTok,serBox=$("edSer"),ordBox=$("edOrd");
   if(serBox){
     serBox.textContent="";
@@ -1211,16 +1342,22 @@ function renderEditions(){
   if(!list.length){body.append(h("p",{class:"hint",text:"Nenhuma edição com esse filtro."}));return;}
   const sub=function(p){return[p.num,p.date?p.date.slice(0,4):""].filter(Boolean).join(" · ");};
   let i=0;
-  if(card.rows){
-    body.append(h("div",{class:"ysets"},list.map(function(p){
-      return h("section",{class:"yset"},
-        h("div",null,h("div",{class:"nm",text:p.title}),h("div",{class:"meta num",text:sub(p)})),
-        h("div",{class:"rar"},p.rars.map(function(r){
-          const cur=isCurrent(r.id);
-          return h("button",{type:"button",class:"rarb"+(cur?" on":""),id:"ed-"+(i++),onclick:function(){choose(r);}},
-            r.rar,h("span",{class:"num",text:cur?"atual":(r.price?"US$ "+fmtN(r.price,"USD"):"sem preço")}));
-        })));
+  if(card.ygo){
+    const back=function(){return card.img;};
+    const mkG=function(g){
+      const a=art({name:card.name,game:"yugioh"},g.show&&g.scan?g.scan:card.img,"",back);
+      if(g.rars.some(function(r){return isCurrent(r.id);}))a.append(h("span",{class:"cur",text:"atual"}));
+      return a;
+    };
+    body.append(h("ul",{class:all.length>6?"eds three":"eds"},list.map(function(g){
+      const one=g.rars.length===1;
+      g.mk=function(){return mkG(g);};g.el=mkG(g);
+      return h("li",null,h("button",{type:"button",class:"et",id:"ed-"+(i++),onclick:function(){if(one)choose(g.rars[0]);else openRar(g);}},
+        g.el,h("span",{class:"nm",text:g.title}),h("span",{class:"meta num",text:g.num}),
+        h("span",{class:"meta",text:[g.date?g.date.slice(0,4):"",one?g.rars[0].rar:g.rars.length+" raridades"].filter(Boolean).join(" · ")})));
     })));
+    list.forEach(watchScan);
+    ypScan(card,list);
     return;
   }
   const mk=function(p){
@@ -1244,13 +1381,13 @@ function buildEditions(){
   box.textContent="";
   put(box,
     h("div",{class:"bar top"},h("button",{type:"button",class:"ghost",id:"backBtn",onclick:swap?backToCard:backToResults},swap?"‹ Voltar à carta":"‹ Resultados")),
-    h("div",{class:"ehead"},card.rows?art({name:card.name,game:card.game},card.img,""):null,
+    h("div",{class:"ehead"},card.ygo?art({name:card.name,game:card.game},card.img,""):null,
       h("div",{class:"etitle"},h("h2",{class:"sh",id:"edTitle",text:card.name}),
         h("div",{class:"ecount"},h("p",{class:"hint",id:"edCount",role:"status"}),
           many?h("button",{type:"button",class:"link",id:"edOrd",onclick:function(){add.asc=!add.asc;renderEditions();}}):null))),
     swap?h("p",{class:"hint",text:"Quantidade, custo e graduação são mantidos. O histórico de preço desta carta recomeça hoje."}):null,
-    many?h("div",{class:"find"},h("input",{id:"edQ","aria-label":card.rows?"Filtrar por coleção, código ou raridade":"Filtrar por coleção, número ou ano",
-      placeholder:card.rows?"Filtrar: coleção, código ou raridade":"Filtrar: coleção, número ou ano",autocomplete:"off",enterkeyhint:"search",value:add.ftxt,oninput:function(ev){add.ftxt=ev.target.value;renderEditions();}})):null,
+    many?h("div",{class:"find"},h("input",{id:"edQ","aria-label":card.ygo?"Filtrar por coleção, código ou raridade":"Filtrar por coleção, número ou ano",
+      placeholder:card.ygo?"Filtrar: coleção, código ou raridade":"Filtrar: coleção, número ou ano",autocomplete:"off",enterkeyhint:"search",value:add.ftxt,oninput:function(ev){add.ftxt=ev.target.value;renderEditions();}})):null,
     many&&sers.length>1?h("div",{class:"scroll",id:"edSer",role:"group","aria-label":"Série"}):null,
     h("p",{class:"hint",id:"edMsg",role:"status"}),
     h("div",{class:"edbody",id:"edBody"}));
@@ -1411,7 +1548,10 @@ Array.prototype.forEach.call(document.querySelectorAll(".rg"),function(b){
     renderHero();
   });
 });
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&sheetKind)closeSheet();});
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape"||!sheetKind)return;
+  if($("rarOv"))closeRar();else closeSheet();
+});
 window.addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){renderHero();if(sheetKind==="card")refreshDetail();},200);});
 
 load();

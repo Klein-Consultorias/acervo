@@ -1,6 +1,6 @@
 /* Acervo: guarda o app para abrir sem rede e as imagens das cartas depois da primeira vez. */
 const SHELL="acervo-shell-v2",IMG="acervo-img-v2";
-const IMG_HOSTS=["images.ygoprodeck.com","assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io"];
+const IMG_HOSTS=["images.ygoprodeck.com","assets.tcgdex.net","cards.scryfall.io","images.pokemontcg.io","img.yugipedia.com"];
 const FILES=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(SHELL).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();}));
