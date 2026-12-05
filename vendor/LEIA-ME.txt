@@ -1,5 +1,2 @@
-Bibliotecas de terceiros, usadas só na leitura pela câmera e carregadas sob demanda:
-- zxing.min.js: @zxing/library 0.21.3 (leitura de código de barras), licença MIT
-- tesseract.min.js, worker.min.js: tesseract.js 5.1.1 (leitura de texto), licença Apache-2.0
-- tesseract-core-*.wasm.js: tesseract.js-core 5.1.1, licença Apache-2.0
-- por.traineddata.gz: dados de língua do Tesseract (português), licença Apache-2.0
+Biblioteca de terceiros, usada só na leitura do código de barras e carregada sob demanda:
+- zxing.min.js: @zxing/library 0.21.3, licença MIT

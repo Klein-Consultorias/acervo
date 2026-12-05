@@ -12,4 +12,4 @@ Para alterar: edite `index.src.html` e `logic.js` e rode `./build.sh`, que gera 
 
 - Games, relógios e canetas: nome e imagem pela Wikipédia; valores digitados, com atalho para PriceCharting, Chrono24, eBay e Mercado Livre.
 - Mangás e HQs: por título (Wikipédia) ou por ISBN (BrasilAPI e Open Library), inclusive lendo o código de barras pela câmera.
-- Leitura pela câmera: bibliotecas na pasta `vendor` (ZXing e Tesseract), carregadas só quando usadas.
+- Leitura do código de barras pela câmera: biblioteca ZXing na pasta `vendor`, carregada só quando usada.
