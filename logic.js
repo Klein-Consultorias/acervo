@@ -12,8 +12,20 @@ const SRC={
   yyt:{n:"Yuyu-tei",cur:"JPY",k:"preço de loja"},
   cr:{n:"CardRush",cur:"JPY",k:"preço de loja"},
   cm:{n:"Cardmarket",cur:"EUR",k:"tendência na Europa"},
-  man:{n:"Valor manual",cur:"BRL",k:"valor que você definiu"}
+  man:{n:"Valor manual",cur:"BRL",k:"valor que você definiu"},
+  capa:{n:"Preço de capa",cur:"BRL",k:"preço de lançamento"},
+  c24:{n:"Chrono24",cur:"BRL",k:"preço pedido"},
+  ebay:{n:"eBay",cur:"USD",k:"vendas concluídas"}
 };
+/* Coleções além das cartas. Em cada uma, o preço é a média das fontes preenchidas. */
+const KIND_RULES={
+  game:{ids:["pc","man"],def:["pc","man"],fb:[],why:"Jogo: o PriceCharting dá o valor em dólar para a região e o estado escolhidos (solto, completo ou lacrado). O valor manual serve para o mercado brasileiro. Com os dois preenchidos, vale a média."},
+  manga:{ids:["man","capa"],def:["man"],fb:["capa"],why:"Mangá: vale o valor de mercado que você definir. Enquanto ele estiver vazio, o app usa o preço de capa."},
+  hq:{ids:["pc","man","capa"],def:["pc","man"],fb:["capa"],why:"HQ: média entre o PriceCharting (edições americanas) e o valor manual. Sem os dois, o app usa o preço de capa."},
+  watch:{ids:["c24","man"],def:["c24","man"],fb:[],why:"Relógio: média entre o preço pedido no Chrono24 e o valor que você definir. Com um só preenchido, vale ele."},
+  pen:{ids:["ebay","man"],def:["ebay","man"],fb:[],why:"Caneta: média entre vendas concluídas no eBay e o valor que você definir. Com um só preenchido, vale ele."}
+};
+const isCard=function(c){return!c.kind||c.kind==="card"||!KIND_RULES[c.kind];};
 
 function parseNum(s){
   s=String(s==null?"":s).trim().replace(/[^\d.,]/g,"");
@@ -27,10 +39,12 @@ function parseNum(s){
 }
 
 function ctxKey(c){
+  if(!isCard(c))return c.kind==="game"?"g-"+(c.region||"us")+"-"+(c.comp||"cib"):"std";
   return c.grader==="raw"?"raw-"+(c.cond||"NM"):c.grader+"-"+String(c.grade||"10").replace(".","_");
 }
 
 function rule(c){
+  if(!isCard(c))return KIND_RULES[c.kind];
   const poke=c.game==="pokemon";
   if(c.grader==="ags")return{ids:["man"],def:["man"],fb:[],why:"AGS: nenhuma fonte automática cobre essa graduadora. Vale o valor que você definir a partir de vendas concluídas."};
   if(c.grader==="tag")return poke
@@ -54,7 +68,7 @@ function activeOn(c,r){
    o preço automático do catálogo preenche as fontes que ficaram vazias. */
 function quotesFor(c){
   const m=Object.assign({},(c.q&&c.q[ctxKey(c)])||{});
-  if(c.grader==="raw"&&c.ap)for(const k in c.ap){
+  if(isCard(c)&&c.grader==="raw"&&c.ap)for(const k in c.ap){
     if(!m[k]&&c.ap[k]&&c.ap[k].v>0)m[k]={v:c.ap[k].v,d:c.ap[k].d,a:true};
   }
   return m;
