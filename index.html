@@ -594,7 +594,7 @@ function ygoSetDates(){
 function ygoCard(c,lang){
   const im=(c.card_images&&c.card_images[0])||{},sets=c.card_sets||[];
   return{name:c.name,game:"yugioh",img:https(im.image_url_small),rows:true,
-    count:sets.map(function(x){return x.set_code;}).filter(function(v,i,a){return a.indexOf(v)===i;}).length||1,
+    count:sets.map(function(x){return x.set_code+"|"+x.set_name;}).filter(function(v,i,a){return a.indexOf(v)===i;}).length||1,
     open:async function(){
       const dates=await ygoSetDates(),by={},out=[];
       sets.forEach(function(x){
