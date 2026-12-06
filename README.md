@@ -12,4 +12,5 @@ Para alterar: edite `index.src.html` e `logic.js` e rode `./build.sh`, que gera 
 
 - Games, relógios e canetas: nome e imagem pela Wikipédia; valores digitados, com atalho para PriceCharting, Chrono24, eBay e Mercado Livre.
 - Mangás e HQs: por título (Wikipédia) ou por ISBN (BrasilAPI e Open Library), inclusive lendo o código de barras pela câmera.
-- Leitura do código de barras pela câmera: biblioteca ZXing na pasta `vendor`, carregada só quando usada.
+- Busca pela câmera, com as bibliotecas da pasta `vendor` carregadas só quando usadas: código de barras em games, mangás e HQs (ZXing); código impresso nas cartas, lido como texto dentro de uma moldura (Tesseract).
+- Cartas também são achadas pelo código digitado: número e total no Pokémon (199/165), código da coleção no Yu-Gi-Oh! (LOB-PT001), sigla e número no Magic (M11 149).
