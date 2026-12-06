@@ -1888,6 +1888,8 @@ async function findByCode(game,lang,cd){
   const L=TL[lang]||"en";
   if(game==="pokemon"){
     const sets=await pokeSets(L),prints=[];
+    if(!Object.keys(sets).length)throw new Error("sem catálogo");
+    let fails=0;
     const ids=cd.kind==="num"?Object.keys(sets).filter(function(k){return sets[k].c===cd.t&&sets[k].s!=="tcgp";}).slice(0,5):[{SWSH:"swshp",SM:"smp",SVP:"svp"}[cd.p]];
     for(const sid of ids){
       try{
@@ -1899,41 +1901,53 @@ async function findByCode(game,lang,cd){
             img:https(b.image?b.image+"/low.webp":null),game:"pokemon",name:b.name,lazy:function(){return pokeAlt(b.id);},
             pick:async function(){return{d:await pokeData(b.id,lang),cat:{src:"tcgdex",id:b.id}};}});
         });
-      }catch(e){}
+      }catch(e){if(e.status!==404)fails++;}
     }
-    return prints.length?{name:prints[0].name,game:"pokemon",img:prints[0].img,lazy:prints[0].img?null:prints[0].lazy,count:prints.length,prints:prints,open:async function(){return prints;}}:null;
+    if(!prints.length){if(fails)throw new Error("rede");return[];}
+    /* Coleções diferentes podem ter o mesmo total: cada carta achada vira uma linha própria. */
+    const by={},list=[];
+    prints.forEach(function(p){
+      const k=plain(p.name);
+      if(!by[k]){by[k]={name:p.name,game:"pokemon",img:p.img,lazy:p.img?null:p.lazy,prints:[]};list.push(by[k]);}
+      by[k].prints.push(p);
+    });
+    list.forEach(function(c){const ps=c.prints;c.count=ps.length;c.open=async function(){return ps;};});
+    return list;
   }
   if(game==="yugioh"){
     const tries=[cd.pre+"-"+cd.reg+cd.n,cd.pre+"-EN"+cd.n,cd.pre+"-"+cd.n].filter(function(v,i,a){return a.indexOf(v)===i;});
-    let hit=null;
+    let hit=null,off=0;
     for(const c of tries){
-      try{const r=await J("https://db.ygoprodeck.com/api/v7/cardsetsinfo.php?setcode="+encodeURIComponent(c));if(r&&r.id){hit=r;break;}}catch(e){}
+      try{const r=await J("https://db.ygoprodeck.com/api/v7/cardsetsinfo.php?setcode="+encodeURIComponent(c));if(r&&r.id){hit=r;break;}}catch(e){if(!e.status)off++;}
     }
-    if(!hit)return null;
+    if(!hit){if(off===tries.length)throw new Error("rede");return[];}
     const u="https://db.ygoprodeck.com/api/v7/cardinfo.php?id="+encodeURIComponent(hit.id);
     let j=null;
     if(lang==="pt"){try{j=await J(u+"&language=pt");}catch(e){j=null;}}
     if(!j)j=await J(u);
-    if(!(j&&j.data&&j.data[0]))return null;
+    if(!(j&&j.data&&j.data[0]))return[];
     const card=ygoCard(j.data[0],lang),all=await card.open(),eds=all.filter(function(g){return g.code===hit.set_code;}),use=eds.length?eds:all;
     card.open=async function(){return use;};card.count=use.length;
-    return card;
+    return[card];
   }
+  let tried=0,down=0;
   for(const st of cd.sets){
     const base="https://api.scryfall.com/cards/"+encodeURIComponent(st.toLowerCase())+"/"+encodeURIComponent(cd.num);
     for(const u of [base+"/"+L,base]){
+      tried++;
       try{
         const pr=await J(u);
         if(pr&&pr.id){
           const x=magicData(pr),prints=[{id:pr.id,title:pr.set_name,num:"nº "+pr.collector_number,date:pr.released_at||null,ord:pr.released_at?dayN(pr.released_at):-199999,img:x.img,game:"magic",name:x.name,price:null,
             pick:async function(){return{d:await magicPriced(pr),cat:{src:"scry",id:pr.id}};}}];
-          return{name:x.name,game:"magic",img:x.img,count:1,prints:prints,open:async function(){return prints;}};
+          return[{name:x.name,game:"magic",img:x.img,count:1,prints:prints,open:async function(){return prints;}}];
         }
-      }catch(e){}
+      }catch(e){if(!e.status)down++;}
       await wait(110);
     }
   }
-  return null;
+  if(tried&&down===tried)throw new Error("rede");
+  return[];
 }
 function scanCardCode(){
   const game=add.game;
@@ -1984,7 +1998,7 @@ function fillLazy(items,tok,mk){
 const edWord=function(n){return n===1?"1 edição":n+" edições";};
 function cardsMsg(){
   const n=add.cards.length,t=add.total||n;
-  return t>n?"Mostrando "+n+" de "+t+" cartas. Escreva mais do nome para filtrar.":(n===1?"1 carta.":n+" cartas com esse nome.")+" Toque para ver as edições.";
+  return t>n?"Mostrando "+n+" de "+t+" cartas. Escreva mais do nome para filtrar.":(n===1?"1 carta.":n+" cartas encontradas.")+" Toque para ver as edições.";
 }
 function showCards(){
   const ul=$("aRes");if(!ul)return;
@@ -2187,11 +2201,12 @@ async function doSearch(ev){
   if(cd){
     addMsg("Buscando pelo código "+cd.text+"…");
     try{
-      const card=await findByCode(g,l,cd);
+      const list=await findByCode(g,l,cd);
       if(sheetKind!=="add"||add.game!==g||add.lang!==l||add.card)return;
-      if(!card){addMsg("Não achei carta com o código "+cd.text+" nesta língua. Confira o código ou busque pelo nome.");return;}
-      add.cards=[card];add.total=1;
-      addMsg(cardsMsg());showCards();openEditions(card);
+      if(!list.length){addMsg("Não achei carta com o código "+cd.text+" nesta língua. Confira o código, troque a língua ou busque pelo nome.");return;}
+      add.cards=list;add.total=list.length;
+      addMsg(cardsMsg());showCards();
+      if(list.length===1)openEditions(list[0]);
     }catch(e){addMsg("A busca falhou agora. Confira a conexão e tente de novo.");}
     return;
   }
